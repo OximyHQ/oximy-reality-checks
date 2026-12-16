@@ -16,7 +16,9 @@ from pathlib import Path
 REQUIRED = {"item_id", "cohort", "phase", "started_at", "ended_at"}
 
 
-def parse_time(value: str) -> datetime:
+def parse_time(value: str | None) -> datetime:
+    if value is None:
+        raise ValueError("row has fewer fields than the header")
     return datetime.fromisoformat(value.replace("Z", "+00:00"))
 
 
@@ -46,6 +48,8 @@ def main() -> int:
             for number, row in enumerate(reader, 2):
                 try:
                     start, end = parse_time(row["started_at"]), parse_time(row["ended_at"])
+                    if (start.tzinfo is None) != (end.tzinfo is None):
+                        raise ValueError("started_at and ended_at mix offset-naive and offset-aware timestamps")
                     minutes = (end - start).total_seconds() / 60
                     if minutes < 0:
                         raise ValueError("ended_at precedes started_at")

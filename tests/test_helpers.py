@@ -109,6 +109,22 @@ class HelperTests(unittest.TestCase):
         data = self.payload(run("bottleneck-shift", "analyze_events.py", str(csv_file)))
         self.assertEqual(data["phase_durations"]["before"]["draft"]["median_minutes"], 30)
 
+    def test_bottleneck_shift_reports_mixed_timezone_row_as_invalid(self) -> None:
+        csv_file = self.write("events.csv", "item_id,cohort,phase,started_at,ended_at\na,before,draft,2026-09-15T10:00:00,2026-09-15T10:30:00Z\nb,before,draft,2026-09-15T10:00:00Z,2026-09-15T10:30:00Z\n")
+        result = run("bottleneck-shift", "analyze_events.py", str(csv_file))
+        self.assertTrue(result.stdout, result.stderr)
+        self.assertEqual(result.returncode, 1)
+        data = json.loads(result.stdout)
+        self.assertEqual([row["row"] for row in data["invalid_rows"]], [2])
+        self.assertEqual(data["phase_durations"]["before"]["draft"]["count"], 1)
+
+    def test_bottleneck_shift_reports_short_row_as_invalid(self) -> None:
+        csv_file = self.write("events.csv", "item_id,cohort,phase,started_at,ended_at\na,before,draft,2026-09-15T10:00:00Z\n")
+        result = run("bottleneck-shift", "analyze_events.py", str(csv_file))
+        self.assertTrue(result.stdout, result.stderr)
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(json.loads(result.stdout)["invalid_rows"][0]["row"], 2)
+
     def test_policy_matrix_requires_evidence_for_alignment(self) -> None:
         matrix = self.write("matrix.json", json.dumps([{
             "policy_statement": "No public sharing", "policy_source": "policy#1",
